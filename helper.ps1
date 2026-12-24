@@ -312,16 +312,18 @@ function Get-Snapshot {
     }
     for ($i = 0; $i -lt $names.Count; $i++) {
         $name = $names[$i]
+        $lowName = $name.ToLowerInvariant()
+        $isSystemIcon = $virtual.ContainsKey($lowName)
         $key = $null
-        if ($lookup.ContainsKey($name.ToLowerInvariant())) {
-            $key = $lookup[$name.ToLowerInvariant()]
-        } elseif ($virtual.ContainsKey($name.ToLowerInvariant())) {
+        if ($lookup.ContainsKey($lowName)) {
+            $key = $lookup[$lowName]
+        } elseif ($isSystemIcon) {
             $key = 'app'
         } else {
             $key = 'other'
         }
         if (-not $zones.Contains($key)) { $key = 'other' }
-        $zones[$key] += [pscustomobject]@{ index = $i; name = $name }
+        $zones[$key] += [pscustomobject]@{ index = $i; name = $name; system = $isSystemIcon }
     }
     return @{
         ok = $true
@@ -405,7 +407,8 @@ function Invoke-Arrange {
     foreach ($key in $order) {
         $items = @($snapshot.zones[$key])
         if ($items.Count -eq 0) { continue }
-        $sorted = @($items | Sort-Object @{ Expression = { Sort-DesktopName $_.name } })
+        # System icons come first inside the App zone so they sit at the very top-left corner.
+        $sorted = @($items | Sort-Object @{ Expression = { if ($_.system) { 0 } else { 1 } } }, @{ Expression = { Sort-DesktopName $_.name } })
         $groups += [pscustomobject]@{ key = $key; items = $sorted }
         $total += $sorted.Count
     }
