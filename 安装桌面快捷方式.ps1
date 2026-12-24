@@ -1,0 +1,68 @@
+﻿# ============================================================
+#  我的待办 · 一键安装脚本
+#  双击运行：在桌面创建「我的待办」快捷方式，并可选择开机自启。
+#  所有文件必须保持在同一文件夹内，不要单独移动 index.html。
+# ============================================================
+$ErrorActionPreference = 'Stop'
+
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$vbs  = Join-Path $here '启动待办.vbs'
+$ico  = Join-Path $here '我的待办.ico'
+if (-not (Test-Path $ico)) { $ico = Join-Path $here '我的待办-icon.ico' }
+if (-not (Test-Path $ico)) { $ico = Join-Path $here 'todo.ico' }
+
+if (-not (Test-Path $vbs)) {
+    Write-Host ''
+    Write-Host '未找到「启动待办.vbs」。' -ForegroundColor Red
+    Write-Host '请把整个文件夹原样拷到目标电脑，再运行本脚本。' -ForegroundColor Red
+    Write-Host ''
+    Read-Host '按回车退出'
+    exit 1
+}
+
+$hasBrowser = @(
+    (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
+    (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+if (-not $hasBrowser) {
+    Write-Host ''
+    Write-Host '未检测到 Microsoft Edge 或 Google Chrome。' -ForegroundColor Yellow
+    Write-Host '应用需要一个浏览器内核来显示界面，请先安装 Edge 或 Chrome。' -ForegroundColor Yellow
+    Write-Host ''
+    Read-Host '按回车退出'
+    exit 1
+}
+
+$desktop = [Environment]::GetFolderPath('Desktop')
+$lnkPath = Join-Path $desktop '我的待办.lnk'
+$ws = New-Object -ComObject WScript.Shell
+
+function New-TodoShortcut([string]$path) {
+    $sc = $ws.CreateShortcut($path)
+    $sc.TargetPath = 'wscript.exe'
+    $sc.Arguments = '"' + $vbs + '"'
+    $sc.WorkingDirectory = $here
+    $sc.Description = '我的待办'
+    if ($ico -and (Test-Path $ico)) { $sc.IconLocation = ($ico + ',0') }
+    $sc.Save()
+}
+
+New-TodoShortcut $lnkPath
+Write-Host ''
+Write-Host '已创建桌面快捷方式：我的待办' -ForegroundColor Green
+
+$choice = Read-Host '是否开机自动启动？(y/n，默认 n)'
+if ($choice -eq 'y' -or $choice -eq 'Y') {
+    $startup = [Environment]::GetFolderPath('Startup')
+    New-TodoShortcut (Join-Path $startup '我的待办.lnk')
+    Write-Host '已添加开机自启。' -ForegroundColor Green
+}
+
+Write-Host ''
+Write-Host '完成。双击桌面「我的待办」即可打开。' -ForegroundColor Green
+Write-Host ''
+Read-Host '按回车退出'
