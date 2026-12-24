@@ -614,7 +614,72 @@
 
   /* continuous corners — progressive enhancement */
   @supports (corner-shape: superellipse(2)){
-    .card,.add,.group > ul.list,.pastebtn,.filters,.modal,.pop,.toast,.empty{corner-shape:superellipse(1.3)}
+    .card,.add,.group > ul.list,.pastebtn,.filters,.modal,.pop,.toast,.empty{corner-shape:superellipse(1.38)}
+  }
+
+  /* ============================================================
+     Apple HIG refinement · content-first layering pass
+     control layer  = Liquid Glass groups (toolbar only)
+     auxiliary layer = regular material (side panels)
+     content layer   = opaque surfaces + hairline separators
+     ============================================================ */
+  :root{
+    --ap-s1:.25rem; --ap-s2:.5rem; --ap-s3:.75rem; --ap-s4:1rem; --ap-s5:1.5rem; --ap-s6:2rem;
+  }
+  .main{gap:var(--ap-s4)}
+  .groups{gap:var(--ap-s5)}
+  .group{gap:var(--ap-s2)}
+  .foot{margin-top:var(--ap-s2)}
+
+  /* Toolbar: two platform-material groups separated by function */
+  .tools{gap:var(--ap-s2);padding:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+  .tgroup{display:flex;align-items:center;gap:.06rem;padding:var(--ap-s1);border-radius:999px;background:var(--ap-glass);
+    -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+    box-shadow:0 0 0 .5px var(--ap-glass-edge),0 .5rem 1.5rem rgba(0,0,0,.08),inset 0 1px 0 var(--ap-glass-hi),inset 0 -1px 0 var(--ap-glass-lo);}
+  .tgroup .fsval{min-width:2.2rem}
+
+  /* Auxiliary panels: regular system material (never Liquid Glass) */
+  .side .card{background:color-mix(in srgb,var(--panel) 74%,transparent);
+    -webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);
+    box-shadow:0 .5rem 1.4rem rgba(0,0,0,.045);}
+  /* Content layer stays opaque for maximum data clarity */
+  .group > ul.list{background:var(--panel)}
+
+  /* Concentric, continuous-corner radii scale */
+  .card{border-radius:1.65rem}
+  .group > ul.list{border-radius:1.42rem}
+  .add{border-radius:1.3rem}
+  .pastebtn,.filters{border-radius:1.25rem}
+  .tab,.clear{border-radius:1.05rem}
+  .empty,.modal{border-radius:1.65rem}
+  .pop{border-radius:1.3rem}
+  .toast{border-radius:1.18rem}
+  .pitem{border-radius:1.05rem}
+  .edit{border-radius:.7rem}
+  .ttime{border-radius:.65rem}
+
+  /* Data clarity first */
+  .ttext{font-size:1.0625rem;line-height:1.36}
+  .ttime{font-size:.8125rem}
+  .rel{font-size:.75rem}
+  .tag{font-size:.6875rem}
+
+  /* Accessibility: reduced transparency */
+  @media (prefers-reduced-transparency: reduce){
+    .tgroup,.side .card,.overlay,.pop{-webkit-backdrop-filter:none;backdrop-filter:none}
+    .tgroup,.side .card,.pop{background:var(--panel)}
+    .overlay{background:rgba(0,0,0,.5)}
+    .tgroup{box-shadow:0 0 0 1px var(--ap-separator)}
+  }
+  /* Accessibility: increased contrast */
+  @media (prefers-contrast: more){
+    html[data-theme="light"]{--ap-secondary:rgba(60,60,67,.94);--ap-tertiary:rgba(60,60,67,.7);--ap-separator:rgba(60,60,67,.36);--ap-glass-edge:rgba(0,0,0,.55)}
+    html[data-theme="dark"]{--ap-secondary:rgba(235,235,245,.94);--ap-tertiary:rgba(235,235,245,.68);--ap-separator:rgba(120,120,128,.82);--ap-glass-edge:rgba(255,255,255,.55)}
+    .tgroup,.side .card,.overlay,.pop{-webkit-backdrop-filter:none;backdrop-filter:none}
+    .tgroup,.side .card,.pop{background:var(--panel);box-shadow:0 0 0 1px var(--ap-label)}
+    .tab.on{outline:1px solid var(--ap-label);outline-offset:-1px}
+    .task{border-bottom-color:var(--ap-separator)}
+    .rel,.tag{font-weight:600}
   }
 </style>
 </head>
@@ -626,10 +691,13 @@
       <h1><span>我的待办</span></h1>
     </div>
     <div class="tools">
-      <button class="icon-btn" id="fsDown" title="缩小字体（Ctrl + -）">A−</button>
-      <button class="icon-btn" id="fsUp" title="放大字体（Ctrl + +）">A+</button>
+      <div class="tgroup tgroup-text" role="group" aria-label="字号">
+      <button class="icon-btn" id="fsDown" title="缩小字体（Ctrl + -）" aria-label="缩小字体">A−</button>
+      <button class="icon-btn" id="fsUp" title="放大字体（Ctrl + +）" aria-label="放大字体">A+</button>
       <span class="fsval" id="fsVal">100%</span>
-      <button class="icon-btn" id="tidyBtn" title="桌面分区">
+      </div>
+      <div class="tgroup tgroup-icons" role="group" aria-label="外观与桌面">
+      <button class="icon-btn" id="tidyBtn" title="桌面分区" aria-label="桌面分区">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/>
           <rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>
@@ -643,6 +711,7 @@
           <path d="M20.5 14.4A8.6 8.6 0 1 1 9.6 3.5a6.9 6.9 0 0 0 10.9 10.9Z"/>
         </svg>
       </button>
+      </div>
     </div>
   </header>
 
