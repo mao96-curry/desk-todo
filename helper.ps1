@@ -416,7 +416,8 @@ function Invoke-Arrange {
         return @{ ok = $false; error = 'too-many'; total = $total; capacity = $capacity }
     }
 
-    # All zones sit directly next to each other with no empty columns in between.
+    # All zones sit directly next to each other with no empty columns in between,
+    # starting flush against the left side of the desktop grid.
     $needCols = 0
     foreach ($g in $groups) { $needCols += [int][Math]::Ceiling($g.items.Count / $rows) }
     $separated = ($needCols -le $cols)
@@ -425,7 +426,7 @@ function Invoke-Arrange {
     $usedCols = 0
     if ($separated) {
         $usedCols = $needCols
-        $startCol = [Math]::Max(0, [int][Math]::Floor(($cols - $usedCols) / 2))
+        $startCol = 0
         $col = $startCol
         for ($gi = 0; $gi -lt $groups.Count; $gi++) {
             $g = $groups[$gi]
