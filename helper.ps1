@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 $script:logPath = Join-Path $env:LOCALAPPDATA 'DeskTodo\helper.log'
 $script:stop = $false
+$script:pinSettingsPath = Join-Path $env:LOCALAPPDATA 'DeskTodo\pin.json'
 
 function Write-Log([string]$msg) {
     try {
@@ -441,6 +442,23 @@ function Send-Response($stream, [int]$code, [string]$json) {
     $stream.Flush()
 }
 
+function Get-PinEnabledSetting {
+    try {
+        if (Test-Path -LiteralPath $script:pinSettingsPath) {
+            $j = Get-Content -LiteralPath $script:pinSettingsPath -Raw | ConvertFrom-Json
+            if ($null -ne $j.enabled) { return [bool]$j.enabled }
+        }
+    } catch { }
+    return $true
+}
+
+function Save-PinEnabledSetting([bool]$enabled) {
+    $dir = Split-Path -Parent $script:pinSettingsPath
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $json = ([pscustomobject]@{ enabled = $enabled } | ConvertTo-Json -Compress)
+    [IO.File]::WriteAllText($script:pinSettingsPath, $json, [Text.Encoding]::UTF8)
+}
+
 function Handle-Request($stream) {
     $reader = New-Object System.IO.StreamReader($stream, [Text.Encoding]::UTF8, $false, 8192, $true)
     $line = $reader.ReadLine()
@@ -466,6 +484,7 @@ function Handle-Request($stream) {
 
     $len = 0
     if ($headers.ContainsKey('content-length')) { $len = [int]$headers['content-length'] }
+    $bodyText = ''
     if ($len -gt 0) {
         $chars = New-Object char[] $len
         $read = 0
@@ -474,6 +493,7 @@ function Handle-Request($stream) {
             if ($n -le 0) { break }
             $read += $n
         }
+        if ($read -gt 0) { $bodyText = -join $chars[0..($read - 1)] }
     }
 
     if ($method -eq 'OPTIONS') { Send-Response $stream 200 '{"ok":true}'; return }
@@ -516,6 +536,29 @@ function Handle-Request($stream) {
             $r = [DeskZones]::SnapToGrid()
             if ($r -lt 0) { Send-Response $stream 200 '{"ok":false,"error":"desktop-not-found"}' }
             else { Send-Response $stream 200 '{"ok":true}' }
+        }
+        elseif ($path -eq '/api/settings' -and $method -eq 'GET') {
+            $en = Get-PinEnabledSetting
+            $payload = [pscustomobject]@{ ok = $true; pin = $en }
+            Send-Response $stream 200 ($payload | ConvertTo-Json -Compress)
+        }
+        elseif ($path -eq '/api/settings/pin' -and $method -eq 'POST') {
+            try {
+                $req = $bodyText | ConvertFrom-Json
+                $en = $true
+                if ($null -ne $req.enabled) { $en = [bool]$req.enabled }
+            } catch {
+                Send-Response $stream 400 '{"ok":false,"error":"bad-request"}'
+                return
+            }
+            try {
+                Save-PinEnabledSetting $en
+                $payload = [pscustomobject]@{ ok = $true; pin = $en }
+                Send-Response $stream 200 ($payload | ConvertTo-Json -Compress)
+            } catch {
+                Write-Log ('save settings error: ' + $_.Exception.Message)
+                Send-Response $stream 500 '{"ok":false,"error":"write-failed"}'
+            }
         }
         elseif ($path -eq '/api/shutdown') {
             Send-Response $stream 200 '{"ok":true}'

@@ -738,6 +738,29 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
 .task.done .flag{ filter:none; }
 .tag.imp{ background:color-mix(in srgb, var(--tint) 18%, transparent); box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--tint) 45%, transparent); }
 .tag.urgent{ background:color-mix(in srgb, var(--red) 20%, transparent); box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--red) 50%, transparent); }
+
+/* ---------- 18. 设置 ---------- */
+.settings-modal{ max-width:24rem; }
+.setting-row{ display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.4rem .05rem .25rem; }
+.setting-text{ min-width:0; }
+.setting-text b{ display:block; font-size:.9375rem; font-weight:600; color:var(--label); }
+.setting-text span{ display:block; margin-top:.3rem; font-size:.8125rem; line-height:1.5; color:var(--secondary-label); }
+.switch{
+  flex:0 0 auto; width:3.4rem; height:2rem; padding:.22rem; border:0; border-radius:var(--radius-capsule);
+  background:var(--fill); cursor:pointer; display:flex; align-items:center;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.16);
+  transition:background .22s ease;
+}
+.switch span{
+  display:block; width:1.56rem; height:1.56rem; border-radius:50%; background:#fff;
+  box-shadow:0 2px 5px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.6);
+  transition:transform .28s var(--ease-spring-snappy);
+}
+.switch[aria-checked="true"]{ background:var(--tint-fill); }
+.switch[aria-checked="true"] span{ transform:translateX(1.4rem); }
+.switch:disabled{ opacity:.5; cursor:default; }
+.switch::after{ display:none; }
+.setting-status{ margin:.65rem 0 0; min-height:1.1rem; font-size:.75rem; color:var(--secondary-label); }
 </style>
 <body><div class="liquid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main class="app">
@@ -752,7 +775,7 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
       <button class="icon-btn" id="fsUp" title="放大字体（Ctrl + +）" aria-label="放大字体">A+</button>
       <span class="fsval" id="fsVal">100%</span>
       </div>
-      <div class="tgroup tgroup-icons" role="group" aria-label="外观与桌面">
+      <div class="tgroup tgroup-icons" role="group" aria-label="外观、桌面与设置">
       <button class="icon-btn" id="tidyBtn" title="桌面分区" aria-label="桌面分区">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/>
@@ -765,6 +788,12 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
         </svg>
         <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20.5 14.4A8.6 8.6 0 1 1 9.6 3.5a6.9 6.9 0 0 0 10.9 10.9Z"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M4 7h8M16 7h4M4 17h4M12 17h8"/>
+          <circle cx="14" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>
         </svg>
       </button>
       </div>
@@ -896,6 +925,24 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
       <button type="button" class="primary" id="pasteAdd">添加待办</button>
       <button type="button" id="pasteCancel">取消</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="settingsModal" hidden>
+  <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="mhead">
+      <h2 id="settingsTitle">设置</h2>
+      <button class="icon-btn" id="settingsClose" aria-label="关闭">✕</button>
+    </div>
+    <p class="mhint">窗口行为设置保存在本机，重启后继续生效。</p>
+    <div class="setting-row">
+      <div class="setting-text">
+        <b>不能最小化</b>
+        <span>开启后隐藏最小化按钮；按「显示桌面」时窗口也保持显示。关闭后恢复普通窗口。</span>
+      </div>
+      <button type="button" class="switch" id="pinSwitch" role="switch" aria-checked="true" aria-label="不能最小化"><span></span></button>
+    </div>
+    <p class="setting-status" id="settingStatus"></p>
   </div>
 </div>
 
@@ -1549,6 +1596,68 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
     $("#tidyModal").hidden = true;
   }
 
+  /* ---------------- 设置：不能最小化 ---------------- */
+  var pinEnabled = true;
+
+  function updatePinSwitchUI(){
+    var sw = $("#pinSwitch");
+    if(!sw) return;
+    sw.setAttribute("aria-checked", pinEnabled ? "true" : "false");
+  }
+
+  function loadSettings(){
+    var status = $("#settingStatus");
+    updatePinSwitchUI();
+    if(!API_PORT){
+      status.textContent = "本地服务未连接，请从桌面 RemindMe 图标重新打开应用。";
+      return Promise.resolve();
+    }
+    status.textContent = "";
+    return apiFetch("/api/settings").then(function(data){
+      if(data && data.ok && typeof data.pin === "boolean"){ pinEnabled = data.pin; }
+      updatePinSwitchUI();
+    }).catch(function(){
+      status.textContent = "读取设置失败，请从桌面 RemindMe 图标重新打开应用。";
+    });
+  }
+
+  function openSettings(){
+    $("#settingsModal").hidden = false;
+    $("#settingStatus").textContent = "";
+    loadSettings();
+  }
+
+  function closeSettings(){
+    $("#settingsModal").hidden = true;
+  }
+
+  function togglePin(){
+    var sw = $("#pinSwitch");
+    var status = $("#settingStatus");
+    var next = !pinEnabled;
+    sw.disabled = true;
+    status.textContent = "正在保存…";
+    if(!API_PORT){
+      sw.disabled = false;
+      status.textContent = "本地服务未连接，请从桌面 RemindMe 图标重新打开应用。";
+      return;
+    }
+    apiFetch("/api/settings/pin", { enabled: next }).then(function(r){
+      if(!r || !r.ok) throw new Error("bad");
+      pinEnabled = !!r.pin;
+      updatePinSwitchUI();
+      sw.disabled = false;
+      status.textContent = pinEnabled
+        ? "已开启：不能最小化，按显示桌面时也会保持可见。"
+        : "已关闭：恢复普通窗口，可以最小化和随显示桌面收起。";
+      toast(pinEnabled ? "已开启「不能最小化」" : "已关闭「不能最小化」");
+    }).catch(function(){
+      sw.disabled = false;
+      status.textContent = "保存失败，请确认桌面服务正在运行。";
+      toast("设置保存失败");
+    });
+  }
+
 
   /* ---------------- 粘贴识别 ---------------- */
   function addDays(base, n){ var d = new Date(base); d.setDate(d.getDate() + n); return d; }
@@ -1989,6 +2098,11 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
   $("#tidyClose").addEventListener("click", closeTidy);
   $("#tidyModal").addEventListener("click", function(e){ if(e.target === this) closeTidy(); });
 
+  $("#settingsBtn").addEventListener("click", openSettings);
+  $("#settingsClose").addEventListener("click", closeSettings);
+  $("#settingsModal").addEventListener("click", function(e){ if(e.target === this) closeSettings(); });
+  $("#pinSwitch").addEventListener("click", togglePin);
+
   $("#tidyArrange").addEventListener("click", function(){
     var b = this;
     b.disabled = true;
@@ -2029,6 +2143,7 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
     if(meta && e.key === "0"){ e.preventDefault(); applyFs(1); }
     if(e.key === "Escape"){
       if(!$("#duePop").hidden) closePop();
+      else if(!$("#settingsModal").hidden) closeSettings();
       else if(!$("#tidyModal").hidden) closeTidy();
       else if(typing) e.target.blur();
     }
