@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 $script:logPath = Join-Path $env:LOCALAPPDATA 'DeskTodo\helper.log'
 $script:stop = $false
 $script:pinSettingsPath = Join-Path $env:LOCALAPPDATA 'DeskTodo\pin.json'
+$script:zonesOrderPath = Join-Path $env:LOCALAPPDATA 'DeskTodo\zones.json'
 
 function Write-Log([string]$msg) {
     try {
@@ -229,12 +230,10 @@ public class DeskZones {
 
 function U([int[]]$codes) { return -join ($codes | ForEach-Object { [char]$_ }) }
 $script:NAME = @{
-    system  = (U @(0x7CFB,0x7EDF))
     app     = (U @(0x5E94,0x7528))
-    folder  = (U @(0x6587,0x4EF6,0x5939))
+    folder  = (U @(0x6587,0x4EF6,0x5939)) + ' / ' + (U @(0x538B,0x7F29,0x5B89,0x88C5))
     doc     = (U @(0x6587,0x6863))
     media   = (U @(0x5A92,0x4F53))
-    archive = (U @(0x538B,0x7F29,0x5B89,0x88C5))
     other   = (U @(0x5176,0x4ED6))
 }
 
@@ -259,8 +258,8 @@ function Get-Category([System.IO.FileSystemInfo]$item) {
     if ($item.PSIsContainer) { return 'folder' }
     $ext = $item.Extension.ToLowerInvariant()
     if ($ext -eq '.lnk' -or $ext -eq '.url') { return 'app' }
-    if ($ext -in $insExt) { return 'archive' }
-    if ($ext -in $zipExt) { return 'archive' }
+    if ($ext -in $insExt) { return 'folder' }
+    if ($ext -in $zipExt) { return 'folder' }
     if ($ext -in $imgExt) { return 'media' }
     if ($ext -in $mediaExt) { return 'media' }
     if ($ext -in $docExt) { return 'doc' }
@@ -305,12 +304,10 @@ function Get-Snapshot {
     $virtual = @{}
     foreach ($n in $virtualNames) { $virtual[$n.ToLowerInvariant()] = $true }
     $zones = [ordered]@{
-        system  = @()
         app     = @()
         folder  = @()
         doc     = @()
         media   = @()
-        archive = @()
         other   = @()
     }
     for ($i = 0; $i -lt $names.Count; $i++) {
@@ -319,10 +316,11 @@ function Get-Snapshot {
         if ($lookup.ContainsKey($name.ToLowerInvariant())) {
             $key = $lookup[$name.ToLowerInvariant()]
         } elseif ($virtual.ContainsKey($name.ToLowerInvariant())) {
-            $key = 'system'
+            $key = 'app'
         } else {
             $key = 'other'
         }
+        if (-not $zones.Contains($key)) { $key = 'other' }
         $zones[$key] += [pscustomobject]@{ index = $i; name = $name }
     }
     return @{
@@ -334,20 +332,47 @@ function Get-Snapshot {
 }
 
 function Get-ZoneSummary($snapshot) {
-    $order = @(
-        @{ key = 'system'; label = $script:NAME.system },
-        @{ key = 'app'; label = $script:NAME.app },
-        @{ key = 'folder'; label = $script:NAME.folder },
-        @{ key = 'doc'; label = $script:NAME.doc },
-        @{ key = 'media'; label = $script:NAME.media },
-        @{ key = 'archive'; label = $script:NAME.archive },
-        @{ key = 'other'; label = $script:NAME.other }
-    )
     $out = @()
-    foreach ($z in $order) {
-        $out += [pscustomobject]@{ key = $z.key; label = $z.label; count = @($snapshot.zones[$z.key]).Count }
+    foreach ($key in (Get-ZoneOrder)) {
+        $label = $script:NAME[$key]
+        if (-not $label) { $label = $key }
+        $out += [pscustomobject]@{ key = $key; label = $label; count = @($snapshot.zones[$key]).Count }
     }
     return $out
+}
+
+function Get-ZoneOrder {
+    $valid = @('app','folder','doc','media','other')
+    $order = @()
+    try {
+        if (Test-Path -LiteralPath $script:zonesOrderPath) {
+            $j = Get-Content -LiteralPath $script:zonesOrderPath -Raw | ConvertFrom-Json
+            if ($j.order) {
+                foreach ($k in @($j.order)) {
+                    $ks = [string]$k
+                    if (($valid -contains $ks) -and ($order -notcontains $ks)) { $order += $ks }
+                }
+            }
+        }
+    } catch { }
+    foreach ($k in $valid) { if ($order -notcontains $k) { $order += $k } }
+    return $order
+}
+
+function Save-ZoneOrder([string[]]$order) {
+    $valid = @('app','folder','doc','media','other')
+    $clean = @()
+    foreach ($k in $order) {
+        $ks = [string]$k
+        if (($valid -contains $ks) -and ($clean -notcontains $ks)) { $clean += $ks }
+    }
+    foreach ($k in $valid) { if ($clean -notcontains $k) { $clean += $k } }
+    if ($clean.Count -ne $valid.Count) { return $false }
+    $dir = Split-Path -Parent $script:zonesOrderPath
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $json = ([pscustomobject]@{ order = $clean } | ConvertTo-Json -Compress)
+    [IO.File]::WriteAllText($script:zonesOrderPath, $json, [Text.Encoding]::UTF8)
+    return $true
 }
 
 function Sort-DesktopName([string]$name) {
@@ -374,7 +399,7 @@ function Invoke-Arrange {
     $rows = [Math]::Max(1, [int][Math]::Floor(($workH - $padTop) / $cy))
     $cols = [Math]::Max(1, [int][Math]::Floor(($workW - $padLeft) / $cx))
 
-    $order = @('system','app','folder','doc','media','archive','other')
+    $order = @(Get-ZoneOrder)
     $groups = @()
     $total = 0
     foreach ($key in $order) {
@@ -391,19 +416,19 @@ function Invoke-Arrange {
         return @{ ok = $false; error = 'too-many'; total = $total; capacity = $capacity }
     }
 
-    # Prefer one clear column between zones; fall back to compact flow when space is tight.
+    # All zones sit directly next to each other with no empty columns in between.
     $needCols = 0
     foreach ($g in $groups) { $needCols += [int][Math]::Ceiling($g.items.Count / $rows) }
-    $gap = if (($needCols + ($groups.Count - 1)) -le $cols) { 1 } else { 0 }
-    $separated = (($needCols + ($groups.Count - 1) * $gap) -le $cols)
+    $separated = ($needCols -le $cols)
 
     $targets = @()
     $usedCols = 0
     if ($separated) {
-        $usedCols = $needCols + ($groups.Count - 1) * $gap
+        $usedCols = $needCols
         $startCol = [Math]::Max(0, [int][Math]::Floor(($cols - $usedCols) / 2))
         $col = $startCol
-        foreach ($g in $groups) {
+        for ($gi = 0; $gi -lt $groups.Count; $gi++) {
+            $g = $groups[$gi]
             $n = 0
             foreach ($it in $g.items) {
                 $c = [int][Math]::Floor($n / $rows)
@@ -412,7 +437,7 @@ function Invoke-Arrange {
                 $n++
             }
             $gcols = [int][Math]::Ceiling($g.items.Count / $rows)
-            $col += $gcols + $gap
+            $col += $gcols
         }
     } else {
         $col = 0; $row = 0
@@ -559,6 +584,26 @@ function Handle-Request($stream) {
             $r = [DeskZones]::SnapToGrid()
             if ($r -lt 0) { Send-Response $stream 200 '{"ok":false,"error":"desktop-not-found"}' }
             else { [DeskZones]::RefreshDesktop(); Send-Response $stream 200 '{"ok":true}' }
+        }
+        elseif ($path -eq '/api/desktop/order' -and $method -eq 'POST') {
+            try {
+                $req = $bodyText | ConvertFrom-Json
+                $orderIn = @($req.order | ForEach-Object { [string]$_ })
+                $valid = @('app','folder','doc','media','other')
+                $okOrder = ($orderIn.Count -eq $valid.Count)
+                if ($okOrder) {
+                    foreach ($k in $valid) { if ($orderIn -notcontains $k) { $okOrder = $false; break } }
+                }
+                if (-not $okOrder) {
+                    Send-Response $stream 400 '{"ok":false,"error":"bad-order"}'
+                    return
+                }
+                [void](Save-ZoneOrder $orderIn)
+                $payload = [pscustomobject]@{ ok = $true; order = @(Get-ZoneOrder) }
+                Send-Response $stream 200 ($payload | ConvertTo-Json -Compress)
+            } catch {
+                Send-Response $stream 400 '{"ok":false,"error":"bad-request"}'
+            }
         }
         elseif ($path -eq '/api/settings' -and $method -eq 'GET') {
             $en = Get-PinEnabledSetting

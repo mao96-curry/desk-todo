@@ -539,7 +539,14 @@ html[data-theme="dark"] .pastebtn kbd{ background:rgba(255,255,255,.12); }
 .zones{ display:flex; flex-direction:column; gap:.3rem; margin:0 0 1rem; }
 .zrow{ display:flex; align-items:center; gap:.5rem; font-size:.8125rem; color:var(--label); padding:.4rem .55rem; border-radius:.6rem; background:var(--tertiary-fill); }
 .zrow i{ width:.55rem; height:.55rem; border-radius:50%; background:var(--c); flex:0 0 .55rem; }
+.zrow .zlabel{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .zrow em{ margin-left:auto; font-style:normal; color:var(--secondary-label); font-size:.75rem; font-variant-numeric:tabular-nums; }
+.zbtns{ display:flex; align-items:center; gap:.2rem; margin-left:.15rem; }
+.zbtn{ width:1.7rem; height:1.7rem; padding:0; border:0; border-radius:50%; background:var(--secondary-grouped-background); color:var(--secondary-label); display:grid; place-items:center; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.14); transition:color .16s ease, background .16s ease; }
+.zbtn svg{ width:.8rem; height:.8rem; }
+.zbtn:hover:not(:disabled){ color:var(--tint-text); }
+.zbtn:disabled{ opacity:.28; cursor:default; box-shadow:none; }
+.zbtn::after{ display:none; }
 .mstatus{ margin:.7rem 0 0; font-size:.75rem; color:var(--secondary-label); min-height:1rem; }
 
 .toast{
@@ -897,7 +904,7 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
       <h2 id="tidyTitle">桌面分区</h2>
       <button class="icon-btn" id="tidyClose" aria-label="关闭">✕</button>
     </div>
-    <p class="mhint">按类型把桌面图标分成几个区域，只调整图标位置，不移动、不改名任何文件。</p>
+    <p class="mhint">按类型把桌面图标分成几个区域，只调整图标位置，不移动、不改名任何文件。用右侧 ↑↓ 可自定义分区从左到右的顺序。</p>
     <div class="mstats" id="tidyStats">正在读取桌面…</div>
     <div class="zones" id="tidyZones"></div>
     <div class="mactions">
@@ -1546,12 +1553,10 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
   var zoneData = null;
 
   var ZONE_COLORS = {
-    system: "var(--slate)",
     app: "var(--accent)",
     folder: "var(--orange)",
     doc: "var(--blue)",
     media: "var(--purple)",
-    archive: "var(--red)",
     other: "var(--muted)"
   };
 
@@ -1560,6 +1565,35 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
     if(code === "no-desktop") return "没有找到桌面图标";
     if(code === "too-many") return "桌面图标数量超过当前屏幕可容纳范围，请减少图标或调整显示缩放后再试";
     return "摆放失败，请重试";
+  }
+
+  function renderZoneList(){
+    var zones = $("#tidyZones");
+    if(!zoneData || !zoneData.zones) { zones.innerHTML = ""; return; }
+    var zs = zoneData.zones;
+    zones.innerHTML = zs.map(function(z, idx){
+      return '<div class="zrow" data-key="' + z.key + '" style="--c:' + (ZONE_COLORS[z.key] || "var(--muted)") + '">' +
+        '<i></i><span class="zlabel">' + z.label + '</span><em>' + z.count + ' 个</em>' +
+        '<span class="zbtns">' +
+          '<button type="button" class="zbtn" data-dir="up" title="上移" aria-label="上移 ' + z.label + '"' + (idx === 0 ? ' disabled' : '') + '>' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14.5l6-6 6 6"/></svg></button>' +
+          '<button type="button" class="zbtn" data-dir="down" title="下移" aria-label="下移 ' + z.label + '"' + (idx === zs.length - 1 ? ' disabled' : '') + '>' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></button>' +
+        '</span></div>';
+    }).join("");
+  }
+
+  function saveZoneOrder(){
+    if(!zoneData) return;
+    var order = zoneData.zones.map(function(z){ return z.key; });
+    $("#tidyStatus").textContent = "正在保存分区顺序…";
+    apiFetch("/api/desktop/order", { order: order }).then(function(r){
+      if(!r || !r.ok) throw new Error("bad");
+      $("#tidyStatus").textContent = "已保存分区顺序，点「按分区摆放」生效";
+    }).catch(function(){
+      $("#tidyStatus").textContent = "保存顺序失败，请确认桌面服务正在运行";
+      loadZones();
+    });
   }
 
   function loadZones(){
@@ -1576,11 +1610,8 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
     return apiFetch("/api/desktop/zones").then(function(data){
       if(!data || !data.ok) throw new Error("bad");
       zoneData = data;
-      stats.innerHTML = "<b>桌面图标 " + data.total + " 个</b><span>按顺序从左到右分区</span>";
-      zones.innerHTML = data.zones.map(function(z){
-        return '<div class="zrow" style="--c:' + (ZONE_COLORS[z.key] || "var(--muted)") + '">' +
-          '<i></i><span>' + z.label + '</span><em>' + z.count + ' 个</em></div>';
-      }).join("");
+      stats.innerHTML = "<b>桌面图标 " + data.total + " 个</b><span>用 ↑↓ 调整分区顺序</span>";
+      renderZoneList();
       arrange.disabled = data.total === 0;
     }).catch(function(){
       stats.textContent = "桌面服务未连接，请从桌面「RemindMe」图标重新打开应用。";
@@ -2098,6 +2129,21 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
   $("#tidyBtn").addEventListener("click", openTidy);
   $("#tidyClose").addEventListener("click", closeTidy);
   $("#tidyModal").addEventListener("click", function(e){ if(e.target === this) closeTidy(); });
+  $("#tidyZones").addEventListener("click", function(e){
+    var btn = e.target.closest ? e.target.closest(".zbtn") : null;
+    if(!btn || btn.disabled || !zoneData || !zoneData.zones) return;
+    var rows = [].slice.call($("#tidyZones").querySelectorAll(".zrow"));
+    var row = btn.closest(".zrow");
+    var idx = rows.indexOf(row);
+    var dir = btn.getAttribute("data-dir") === "up" ? -1 : 1;
+    var j = idx + dir;
+    if(idx < 0 || j < 0 || j >= zoneData.zones.length) return;
+    var tmp = zoneData.zones[idx];
+    zoneData.zones[idx] = zoneData.zones[j];
+    zoneData.zones[j] = tmp;
+    renderZoneList();
+    saveZoneOrder();
+  });
 
   $("#settingsBtn").addEventListener("click", openSettings);
   $("#settingsClose").addEventListener("click", closeSettings);
