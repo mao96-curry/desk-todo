@@ -1,0 +1,14 @@
+# Local / OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
+*.tmp
+*.bak
+
+# Local editor / tooling
+.vscode/
+.idea/
+node_modules/
+__pycache__/
+*.pyc
