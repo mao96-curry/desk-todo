@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$TopMost
 )
 
@@ -23,7 +23,7 @@ New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 Add-Type -AssemblyName System.Windows.Forms
 
 if (-not (Test-Path $page)) {
-    [System.Windows.Forms.MessageBox]::Show("index.html is missing. Please keep the app files together.", "Desk Todo") | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("index.html is missing. Please keep the app files together.", "RemindMe") | Out-Null
     exit 1
 }
 
@@ -80,7 +80,7 @@ $candidates = @(
 
 $exe = $candidates | Select-Object -First 1
 if (-not $exe) {
-    [System.Windows.Forms.MessageBox]::Show("Microsoft Edge or Google Chrome was not found.`nPlease install one of them first.", "Desk Todo") | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Microsoft Edge or Google Chrome was not found.`nPlease install one of them first.", "RemindMe") | Out-Null
     exit 1
 }
 
@@ -167,4 +167,19 @@ $argLine = ($browserArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"'
 Start-Process -FilePath $exe -ArgumentList $argLine
 
 Start-PinWatcher
+
+# Keep the normal app window position with the Edge title bar visible.
+$hwnd = [IntPtr]::Zero
+for ($i = 0; $i -lt 60; $i++) {
+    Start-Sleep -Milliseconds 150
+    $gp = Get-TodoWindow
+    if ($gp -and $gp.MainWindowHandle -ne [IntPtr]::Zero) { $hwnd = $gp.MainWindowHandle; break }
+}
+if ($hwnd -ne [IntPtr]::Zero) {
+    $px = [int][Math]::Round($x * $scale)
+    $py = [int][Math]::Round($workTop * $scale)
+    $pw = [int][Math]::Round($w * $scale)
+    $ph = [int][Math]::Round($h * $scale)
+    [DeskTodoWin]::SetWindowPos($hwnd, [IntPtr]::Zero, $px, $py, $pw, $ph, 0x0004 -bor 0x0010) | Out-Null
+}
 

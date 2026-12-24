@@ -1,4 +1,4 @@
-' DeskTodo launcher - starts the app window without a console
+' RemindMe launcher - starts the app window without a console
 Option Explicit
 Dim sh, fso, baseDir, cmd
 Set sh = CreateObject("WScript.Shell")

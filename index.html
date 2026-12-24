@@ -14,9 +14,9 @@
   }catch(e){}
 })();
 </script><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201024%201024%22%3E%3Crect%20width%3D%221024%22%20height%3D%221024%22%20rx%3D%22232%22%20fill%3D%22%230071E3%22%2F%3E%3Cpath%20d%3D%22M306%20540l148%20148%20264-306%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%2296%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
-<title>我的待办</title>
+<title>RemindMe</title>
 <style>/* ==========================================================================
-   我的待办 · Apple Liquid Glass design
+   RemindMe · Apple Liquid Glass design
    Monochrome content + one accent, frosted glass panels floating over an
    animated liquid background. Based on the apple-design skill (2025–2026).
    ========================================================================== */
@@ -158,20 +158,40 @@ body{ position:relative; }
 }
 .liquid i:nth-child(1){ width:52vmax; height:52vmax; left:-8vmax; top:-12vmax;
   background:radial-gradient(circle at 50% 50%, var(--liq1), var(--liq1) 34%, transparent 72%);
-  animation:liq1 26s ease-in-out infinite alternate; }
+  animation:liq1 11s ease-in-out infinite; }
 .liquid i:nth-child(2){ width:46vmax; height:46vmax; right:-10vmax; top:-6vmax;
   background:radial-gradient(circle at 50% 50%, var(--liq2), var(--liq2) 34%, transparent 72%);
-  animation:liq2 32s ease-in-out infinite alternate; }
+  animation:liq2 13s ease-in-out infinite; }
 .liquid i:nth-child(3){ width:50vmax; height:50vmax; right:-8vmax; bottom:-14vmax;
   background:radial-gradient(circle at 50% 50%, var(--liq3), var(--liq3) 34%, transparent 72%);
-  animation:liq3 38s ease-in-out infinite alternate; }
+  animation:liq3 15s ease-in-out infinite; }
 .liquid i:nth-child(4){ width:44vmax; height:44vmax; left:-12vmax; bottom:-10vmax;
   background:radial-gradient(circle at 50% 50%, var(--liq4), var(--liq4) 34%, transparent 72%);
-  animation:liq4 30s ease-in-out infinite alternate; }
-@keyframes liq1{ to{ transform:translate(16vmax,12vmax) scale(1.18); } }
-@keyframes liq2{ to{ transform:translate(-14vmax,16vmax) scale(1.12); } }
-@keyframes liq3{ to{ transform:translate(-12vmax,-14vmax) scale(1.20); } }
-@keyframes liq4{ to{ transform:translate(14vmax,-12vmax) scale(1.14); } }
+  animation:liq4 12s ease-in-out infinite; }
+@keyframes liq1{
+  0%{ transform:translate(var(--px,0px), var(--py,0px)) scale(1); }
+  33%{ transform:translate(calc(var(--px,0px) + 19vmax), calc(var(--py,0px) + 7vmax)) scale(1.17); }
+  66%{ transform:translate(calc(var(--px,0px) + 8vmax), calc(var(--py,0px) + 19vmax)) scale(1.06); }
+  100%{ transform:translate(var(--px,0px), var(--py,0px)) scale(1); }
+}
+@keyframes liq2{
+  0%{ transform:translate(var(--px,0px), var(--py,0px)) scale(1); }
+  33%{ transform:translate(calc(var(--px,0px) - 17vmax), calc(var(--py,0px) + 8vmax)) scale(1.13); }
+  66%{ transform:translate(calc(var(--px,0px) - 7vmax), calc(var(--py,0px) + 20vmax)) scale(1.23); }
+  100%{ transform:translate(var(--px,0px), var(--py,0px)) scale(1); }
+}
+@keyframes liq3{
+  0%{ transform:translate(var(--px,0px), var(--py,0px)) scale(1); }
+  33%{ transform:translate(calc(var(--px,0px) - 18vmax), calc(var(--py,0px) - 7vmax)) scale(1.21); }
+  66%{ transform:translate(calc(var(--px,0px) - 6vmax), calc(var(--py,0px) - 19vmax)) scale(1.08); }
+  100%{ transform:translate(var(--px,0px), var(--py,0px)) scale(1); }
+}
+@keyframes liq4{
+  0%{ transform:translate(var(--px,0px), var(--py,0px)) scale(1); }
+  33%{ transform:translate(calc(var(--px,0px) + 7vmax), calc(var(--py,0px) - 18vmax)) scale(1.15); }
+  66%{ transform:translate(calc(var(--px,0px) + 19vmax), calc(var(--py,0px) - 7vmax)) scale(1.04); }
+  100%{ transform:translate(var(--px,0px), var(--py,0px)) scale(1); }
+}
 
 /* ---------- 3. Base ---------- */
 html{ font-size:calc(16px * var(--fs,1)); -webkit-text-size-adjust:100%; text-size-adjust:100%; }
@@ -653,13 +673,78 @@ html[data-theme="dark"] .pastebtn kbd{ background:rgba(255,255,255,.12); }
   .tgroup, .card, .add, .group > ul.list, .empty, .modal, .pop, .toast{ background:var(--secondary-grouped-background); }
   .filters{ background:var(--tertiary-grouped-background); }
 }
+
+/* ---------- 16. 按钮背景 · 跟随鼠标的液态高光 + 拟物按压 ---------- */
+button{ position:relative; overflow:hidden; --mx:50%; --my:50%; --hover-scale:1.06; --active-scale:.92;
+  transform-origin:center;
+  transition:transform .22s var(--ease-spring-snappy), background .18s ease, color .18s ease, box-shadow .22s ease, filter .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+button::after{
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:radial-gradient(140px circle at var(--mx) var(--my), rgba(0,113,227,.22), transparent 62%);
+  opacity:0; transition:opacity .22s ease;
+}
+@media (hover:hover) and (pointer:fine){
+  button:hover::after{ opacity:1; }
+  button:not(:disabled):hover{ transform:scale(var(--hover-scale)); box-shadow:0 3px 8px rgba(0,0,0,.10), inset 0 1px 0 rgba(255,255,255,.45); }
+  html[data-theme="dark"] button:not(:disabled):hover{ box-shadow:0 3px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12); }
+}
+button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:inset 0 2px 6px rgba(0,0,0,.20); filter:brightness(.93); transition-duration:.07s; }
+.icon-btn, .addbtn, .priobtn, .task .flag, .del, .check{ --hover-scale:1.10; --active-scale:.88; }
+.tab, .clear, .duebtn, .ttime{ --hover-scale:1.045; --active-scale:.95; }
+.pastebtn, .mactions button, .prow button, .pactions button, .quick button, .custom button{ --hover-scale:1.02; --active-scale:.97; }
+.addbtn::after,
+.mactions button.primary::after,
+.prow button.primary::after,
+.pactions button.primary::after{
+  background:radial-gradient(140px circle at var(--mx) var(--my), rgba(255,255,255,.55), transparent 60%);
+}
+.addbtn:not(:disabled):hover,
+.mactions button.primary:not(:disabled):hover,
+.prow button.primary:not(:disabled):hover,
+.pactions button.primary:not(:disabled):hover{
+  box-shadow:0 14px 28px rgba(0,113,227,.46), inset 0 1px 0 rgba(255,255,255,.55);
+}
+.addbtn:not(:disabled):active,
+.mactions button.primary:not(:disabled):active,
+.prow button.primary:not(:disabled):active,
+.pactions button.primary:not(:disabled):active{
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.26), 0 4px 10px rgba(0,113,227,.32);
+  filter:brightness(.92);
+}
+
+/* ---------- 17. 紧急 / 重要 任务块高亮 ---------- */
+.task.prio1{
+  background:linear-gradient(90deg, color-mix(in srgb, var(--tint) 15%, transparent), color-mix(in srgb, var(--tint) 5%, transparent));
+  box-shadow:inset 4px 0 0 var(--tint);
+}
+.task.prio1:hover{
+  background:linear-gradient(90deg, color-mix(in srgb, var(--tint) 20%, transparent), color-mix(in srgb, var(--tint) 8%, transparent));
+}
+.task.prio2{
+  background:linear-gradient(90deg, color-mix(in srgb, var(--red) 20%, transparent), color-mix(in srgb, var(--red) 7%, transparent));
+  box-shadow:inset 4px 0 0 var(--red), inset 0 0 24px color-mix(in srgb, var(--red) 8%, transparent);
+}
+.task.prio2:hover{
+  background:linear-gradient(90deg, color-mix(in srgb, var(--red) 25%, transparent), color-mix(in srgb, var(--red) 10%, transparent));
+}
+.task.done.prio1,
+.task.done.prio2{ background:transparent; box-shadow:none; }
+.task.done.prio1:hover,
+.task.done.prio2:hover{ background:var(--hover-fill); }
+.flag.p1{ filter:drop-shadow(0 0 4px color-mix(in srgb, var(--tint) 45%, transparent)); }
+.flag.p2{ filter:drop-shadow(0 0 5px color-mix(in srgb, var(--red) 55%, transparent)); }
+.task.done .flag{ filter:none; }
+.tag.imp{ background:color-mix(in srgb, var(--tint) 18%, transparent); box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--tint) 45%, transparent); }
+.tag.urgent{ background:color-mix(in srgb, var(--red) 20%, transparent); box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--red) 50%, transparent); }
 </style>
 <body><div class="liquid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main class="app">
   <header class="top">
     <div class="brand">
       <p class="eyebrow" id="todayLabel">今天</p>
-      <h1><span>我的待办</span></h1>
+      <h1><span>RemindMe</span></h1>
     </div>
     <div class="tools">
       <div class="tgroup tgroup-text" role="group" aria-label="字号">
@@ -1043,7 +1128,7 @@ html[data-theme="dark"] .pastebtn kbd{ background:rgba(255,255,255,.12); }
 
     renderWeek(pending, now);
     updatePendingControls(now);
-    document.title = pending.length + " 项待办 · 我的待办";
+    document.title = pending.length + " 项待办 · RemindMe";
   }
 
   function groupEl(g, arr, now){
@@ -1088,7 +1173,7 @@ html[data-theme="dark"] .pastebtn kbd{ background:rgba(255,255,255,.12); }
   function taskEl(t, now){
     var overdue = isOverdue(t, now);
     var li = document.createElement("li");
-    li.className = "task" + (t.done ? " done" : "") + (overdue ? " overdue" : "") + (t.id === animateId ? " fresh" : "") + (t.id === justDoneId ? " just-done" : "");
+    li.className = "task" + (t.done ? " done" : "") + (overdue ? " overdue" : "") + (t.priority === 2 ? " prio2" : t.priority === 1 ? " prio1" : "") + (t.id === animateId ? " fresh" : "") + (t.id === justDoneId ? " just-done" : "");
     li.dataset.id = t.id;
 
     var timeBtn = document.createElement("button");
@@ -1437,7 +1522,7 @@ html[data-theme="dark"] .pastebtn kbd{ background:rgba(255,255,255,.12); }
     stats.textContent = "正在读取桌面…";
     zones.innerHTML = "";
     if(!API_PORT){
-      stats.textContent = "桌面服务未连接，请从桌面「我的待办」图标重新打开应用。";
+      stats.textContent = "桌面服务未连接，请从桌面「RemindMe」图标重新打开应用。";
       return Promise.resolve();
     }
     return apiFetch("/api/desktop/zones").then(function(data){
@@ -1450,7 +1535,7 @@ html[data-theme="dark"] .pastebtn kbd{ background:rgba(255,255,255,.12); }
       }).join("");
       arrange.disabled = data.total === 0;
     }).catch(function(){
-      stats.textContent = "桌面服务未连接，请从桌面「我的待办」图标重新打开应用。";
+      stats.textContent = "桌面服务未连接，请从桌面「RemindMe」图标重新打开应用。";
     });
   }
 
@@ -1845,6 +1930,60 @@ html[data-theme="dark"] .pastebtn kbd{ background:rgba(255,255,255,.12); }
   $("#themeBtn").addEventListener("click", function(){
     applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   });
+
+  /* 按钮背景高光跟随鼠标 */
+  document.addEventListener("pointermove", function(e){
+    var btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if(!btn) return;
+    var r = btn.getBoundingClientRect();
+    if(!r.width || !r.height) return;
+    btn.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100).toFixed(1) + "%");
+    btn.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100).toFixed(1) + "%");
+  }, { passive:true });
+  document.addEventListener("pointerout", function(e){
+    var btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if(btn && !btn.contains(e.relatedTarget)){
+      btn.style.removeProperty("--mx"); btn.style.removeProperty("--my");
+    }
+  }, true);
+
+  /* 背景液态：鼠标移动带动色块漂移，带一点液体的滞后感 */
+  (function(){
+    var blobs = document.querySelectorAll(".liquid i");
+    if(!blobs.length) return;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(reduce) return;
+    var cfg = [[46,34],[-38,30],[-42,-36],[34,-30]];
+    var tx = [0,0,0,0], ty = [0,0,0,0], cx = [0,0,0,0], cy = [0,0,0,0], live = false;
+    function aim(e){
+      var nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      var ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      for(var i=0;i<blobs.length;i++){ tx[i] = nx * cfg[i][0]; ty[i] = ny * cfg[i][1]; }
+      live = true;
+    }
+    function rest(){
+      for(var i=0;i<blobs.length;i++){ tx[i] = 0; ty[i] = 0; }
+      live = true;
+    }
+    document.addEventListener("pointermove", aim, { passive:true });
+    document.documentElement.addEventListener("mouseleave", rest);
+    window.addEventListener("blur", rest);
+    function tick(){
+      if(live){
+        var moving = false;
+        for(var i=0;i<blobs.length;i++){
+          cx[i] += (tx[i] - cx[i]) * 0.06;
+          cy[i] += (ty[i] - cy[i]) * 0.06;
+          if(Math.abs(tx[i] - cx[i]) < 0.03 && Math.abs(ty[i] - cy[i]) < 0.03){ cx[i] = tx[i]; cy[i] = ty[i]; } else { moving = true; }
+          blobs[i].style.setProperty("--px", cx[i].toFixed(2) + "px");
+          blobs[i].style.setProperty("--py", cy[i].toFixed(2) + "px");
+        }
+        if(!moving) live = false;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
 
   $("#tidyBtn").addEventListener("click", openTidy);
   $("#tidyClose").addEventListener("click", closeTidy);

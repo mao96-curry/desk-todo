@@ -1,19 +1,19 @@
 ﻿# ============================================================
-#  我的待办 · 一键安装脚本
-#  双击运行：在桌面创建「我的待办」快捷方式，并可选择开机自启。
+#  RemindMe · 一键安装脚本
+#  双击运行：在桌面创建「RemindMe」快捷方式，并可选择开机自启。
 #  所有文件必须保持在同一文件夹内，不要单独移动 index.html。
 # ============================================================
 $ErrorActionPreference = 'Stop'
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$vbs  = Join-Path $here '启动待办.vbs'
-$ico  = Join-Path $here '我的待办.ico'
-if (-not (Test-Path $ico)) { $ico = Join-Path $here '我的待办-icon.ico' }
+$vbs  = Join-Path $here '启动 RemindMe.vbs'
+$ico  = Join-Path $here 'RemindMe.ico'
+if (-not (Test-Path $ico)) { $ico = Join-Path $here 'RemindMe-icon.ico' }
 if (-not (Test-Path $ico)) { $ico = Join-Path $here 'todo.ico' }
 
 if (-not (Test-Path $vbs)) {
     Write-Host ''
-    Write-Host '未找到「启动待办.vbs」。' -ForegroundColor Red
+    Write-Host '未找到「启动 RemindMe.vbs」。' -ForegroundColor Red
     Write-Host '请把整个文件夹原样拷到目标电脑，再运行本脚本。' -ForegroundColor Red
     Write-Host ''
     Read-Host '按回车退出'
@@ -38,7 +38,7 @@ if (-not $hasBrowser) {
 }
 
 $desktop = [Environment]::GetFolderPath('Desktop')
-$lnkPath = Join-Path $desktop '我的待办.lnk'
+$lnkPath = Join-Path $desktop 'RemindMe.lnk'
 $ws = New-Object -ComObject WScript.Shell
 
 function New-TodoShortcut([string]$path) {
@@ -46,23 +46,23 @@ function New-TodoShortcut([string]$path) {
     $sc.TargetPath = 'wscript.exe'
     $sc.Arguments = '"' + $vbs + '"'
     $sc.WorkingDirectory = $here
-    $sc.Description = '我的待办'
+    $sc.Description = 'RemindMe'
     if ($ico -and (Test-Path $ico)) { $sc.IconLocation = ($ico + ',0') }
     $sc.Save()
 }
 
 New-TodoShortcut $lnkPath
 Write-Host ''
-Write-Host '已创建桌面快捷方式：我的待办' -ForegroundColor Green
+Write-Host '已创建桌面快捷方式：RemindMe' -ForegroundColor Green
 
 $choice = Read-Host '是否开机自动启动？(y/n，默认 n)'
 if ($choice -eq 'y' -or $choice -eq 'Y') {
     $startup = [Environment]::GetFolderPath('Startup')
-    New-TodoShortcut (Join-Path $startup '我的待办.lnk')
+    New-TodoShortcut (Join-Path $startup 'RemindMe.lnk')
     Write-Host '已添加开机自启。' -ForegroundColor Green
 }
 
 Write-Host ''
-Write-Host '完成。双击桌面「我的待办」即可打开。' -ForegroundColor Green
+Write-Host '完成。双击桌面「RemindMe」即可打开。' -ForegroundColor Green
 Write-Host ''
 Read-Host '按回车退出'
