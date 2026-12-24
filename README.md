@@ -18,6 +18,12 @@
 
 </details>
 
+## 介绍视频
+
+[▶ 观看 RemindMe 介绍视频（MP4，34 秒）](docs/RemindMe-Intro.mp4) · [打开可交互 HTML 动画](docs/RemindMe-Intro.html)
+
+浅色 Apple 发布会风格，依次展示液态玻璃界面、自动流动背景、重要 / 紧急高亮、拟物按压按钮、粘贴识别、桌面分区与浅 / 深主题。
+
 ## 功能
 
 - **Apple Liquid Glass 界面**：半透明毛玻璃面板、高光描边、连续圆角、系统语义色；支持深色 / 浅色主题、降低透明度、增强对比度与减少动态效果。
