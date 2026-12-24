@@ -1558,6 +1558,7 @@ button:not(:disabled):active{ transform:scale(var(--active-scale)); box-shadow:i
   function tidyErrorText(code){
     if(code === "auto-arrange") return "请先在桌面右键 → 查看，取消勾选「自动排列图标」，再试一次";
     if(code === "no-desktop") return "没有找到桌面图标";
+    if(code === "too-many") return "桌面图标数量超过当前屏幕可容纳范围，请减少图标或调整显示缩放后再试";
     return "摆放失败，请重试";
   }
 

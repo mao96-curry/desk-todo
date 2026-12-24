@@ -11,6 +11,15 @@ $ico  = Join-Path $here 'RemindMe.ico'
 if (-not (Test-Path $ico)) { $ico = Join-Path $here 'RemindMe-icon.ico' }
 if (-not (Test-Path $ico)) { $ico = Join-Path $here 'todo.ico' }
 
+# 把图标复制到固定的本地目录，快捷方式永远指向这里：即使移动应用文件夹或系统图标缓存异常也能稳定显示。
+$stableDir = Join-Path $env:LOCALAPPDATA 'DeskTodo'
+$stableIco = Join-Path $stableDir 'RemindMe.ico'
+if ($ico -and (Test-Path -LiteralPath $ico)) {
+    New-Item -ItemType Directory -Force -Path $stableDir | Out-Null
+    Copy-Item -LiteralPath $ico -Destination $stableIco -Force
+    $ico = $stableIco
+}
+
 if (-not (Test-Path $vbs)) {
     Write-Host ''
     Write-Host '未找到「启动 RemindMe.vbs」。' -ForegroundColor Red
@@ -54,6 +63,19 @@ function New-TodoShortcut([string]$path) {
 New-TodoShortcut $lnkPath
 Write-Host ''
 Write-Host '已创建桌面快捷方式：RemindMe' -ForegroundColor Green
+
+# 通知资源管理器刷新图标，避免刚创建后显示默认图标或空白
+try {
+    Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class RemindMeShellRefresh {
+    [DllImport("shell32.dll")] public static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+}
+"@
+    [RemindMeShellRefresh]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+    Start-Process -FilePath 'ie4uinit.exe' -ArgumentList '-show' -WindowStyle Hidden -ErrorAction SilentlyContinue
+} catch { }
 
 $choice = Read-Host '是否开机自动启动？(y/n，默认 n)'
 if ($choice -eq 'y' -or $choice -eq 'Y') {

@@ -57,6 +57,13 @@ public class DeskZones {
     private static extern bool WriteBytes(IntPtr proc, IntPtr addr, byte[] buffer, UIntPtr size, out UIntPtr written);
     [DllImport("kernel32.dll")]
     private static extern bool ReadProcessMemory(IntPtr proc, IntPtr addr, byte[] buffer, UIntPtr size, out UIntPtr read);
+    [DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint action, uint param, out RECT rect, uint winini);
+    [DllImport("user32.dll")] private static extern bool RedrawWindow(IntPtr hWnd, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
+    [DllImport("user32.dll")] private static extern bool UpdateWindow(IntPtr hWnd);
+    [DllImport("shell32.dll")] private static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int left, top, right, bottom; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct LVITEM {
@@ -118,7 +125,7 @@ public class DeskZones {
         return (int)SendMessage(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
     }
 
-    // Returns "cx,cy,originX,originY,workW,workH,autoArrange"
+    // Returns "cx,cy,originX,originY,workW,workH,autoArrange,workLeft,workTop"
     public static string GridInfo() {
         IntPtr lv = DesktopList();
         if (lv == IntPtr.Zero) return "";
@@ -128,38 +135,24 @@ public class DeskZones {
         if (cx < 40) cx = 90;
         if (cy < 40) cy = 90;
 
-        uint pid;
-        GetWindowThreadProcessId(lv, out pid);
-        IntPtr proc = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, false, pid);
-        int ox = 8, oy = 8;
-        if (proc != IntPtr.Zero) {
-            IntPtr remote = VirtualAllocEx(proc, IntPtr.Zero, (UIntPtr)64, 0x3000, 0x04);
-            if (remote != IntPtr.Zero) {
-                SendMessage(lv, LVM_GETITEMPOSITION, (IntPtr)0, remote);
-                byte[] b = new byte[8];
-                UIntPtr rd;
-                if (ReadProcessMemory(proc, remote, b, (UIntPtr)8, out rd)) {
-                    int x = BitConverter.ToInt32(b, 0);
-                    int y = BitConverter.ToInt32(b, 4);
-                    if (x > -10000 && y > -10000) {
-                        ox = x % cx; oy = y % cy;
-                    }
-                }
-                VirtualFreeEx(proc, remote, UIntPtr.Zero, 0x8000);
-            }
-            CloseHandle(proc);
+        RECT wa = new RECT();
+        int workL = 0, workT = 0, workW = 0, workH = 0;
+        if (SystemParametersInfo(0x0030, 0, out wa, 0)) {
+            workL = wa.left; workT = wa.top;
+            workW = wa.right - wa.left; workH = wa.bottom - wa.top;
         }
-        if (ox < 8) ox += cx;
-        if (oy < 8) oy += cy;
-
-        int workW = GetSystemMetrics(16);
-        int workH = GetSystemMetrics(17);
+        if (workW <= 0) workW = GetSystemMetrics(16);
+        if (workH <= 0) workH = GetSystemMetrics(17);
         if (workW <= 0) workW = GetSystemMetrics(0);
         if (workH <= 0) workH = GetSystemMetrics(1);
 
+        int margin = 16;
+        int ox = workL + margin;
+        int oy = workT + margin;
+
         long style = GetWindowLongPtr(lv, -16).ToInt64();
         int autoArrange = (style & 0x0100) != 0 ? 1 : 0;
-        return cx + "," + cy + "," + ox + "," + oy + "," + workW + "," + workH + "," + autoArrange;
+        return cx + "," + cy + "," + ox + "," + oy + "," + workW + "," + workH + "," + autoArrange + "," + workL + "," + workT;
     }
 
     public static string[] Names() {
@@ -217,8 +210,17 @@ public class DeskZones {
     public static int SnapToGrid() {
         IntPtr lv = DesktopList();
         if (lv == IntPtr.Zero) return -1;
-        SendMessage(lv, LVM_ARRANGE, (IntPtr)4, IntPtr.Zero);
+        SendMessage(lv, LVM_ARRANGE, (IntPtr)5, IntPtr.Zero);
         return 1;
+    }
+
+    public static void RefreshDesktop() {
+        IntPtr lv = DesktopList();
+        if (lv != IntPtr.Zero) {
+            RedrawWindow(lv, IntPtr.Zero, IntPtr.Zero, 0x0001 | 0x0080 | 0x0100);
+            UpdateWindow(lv);
+        }
+        SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
     }
 }
 "@
@@ -348,6 +350,11 @@ function Get-ZoneSummary($snapshot) {
     return $out
 }
 
+function Sort-DesktopName([string]$name) {
+    if ($null -eq $name) { return '' }
+    return [regex]::Replace($name.ToLowerInvariant(), '\d+', { param($m) $m.Value.PadLeft(10, '0') })
+}
+
 function Invoke-Arrange {
     $snapshot = Get-Snapshot
     if (-not $snapshot.ok) { return @{ ok = $false; error = $snapshot.error } }
@@ -358,62 +365,78 @@ function Invoke-Arrange {
     $ox = [int]$parts[2]; $oy = [int]$parts[3]
     $workW = [int]$parts[4]; $workH = [int]$parts[5]
     $auto = [int]$parts[6]
+    $workL = if ($parts.Length -gt 7) { [int]$parts[7] } else { 0 }
+    $workT = if ($parts.Length -gt 8) { [int]$parts[8] } else { 0 }
     if ($auto -eq 1) { return @{ ok = $false; error = 'auto-arrange' } }
 
-    $rows = [Math]::Max(1, [Math]::Floor(($workH - $oy - 16) / $cy))
-    $cols = [Math]::Max(1, [Math]::Floor(($workW - $ox - 8) / $cx))
+    $padLeft = $ox - $workL
+    $padTop = $oy - $workT
+    $rows = [Math]::Max(1, [int][Math]::Floor(($workH - $padTop) / $cy))
+    $cols = [Math]::Max(1, [int][Math]::Floor(($workW - $padLeft) / $cx))
 
     $order = @('system','app','folder','doc','media','archive','other')
-    $col = 0
-    $placed = 0
-    $zoneInfo = @()
-    $placedSet = New-Object 'System.Collections.Generic.HashSet[int]'
-
+    $groups = @()
+    $total = 0
     foreach ($key in $order) {
         $items = @($snapshot.zones[$key])
         if ($items.Count -eq 0) { continue }
-        $items = $items | Sort-Object { $_.name }
-        $needCols = [Math]::Ceiling($items.Count / $rows)
-        if ($col + $needCols -gt $cols) { $needCols = $cols - $col }
-        if ($needCols -le 0) { break }
+        $sorted = @($items | Sort-Object @{ Expression = { Sort-DesktopName $_.name } })
+        $groups += [pscustomobject]@{ key = $key; items = $sorted }
+        $total += $sorted.Count
+    }
+    if ($total -eq 0) { return @{ ok = $true; placed = 0; rows = $rows; cols = $cols; usedCols = 0; compact = $false; zones = @() } }
 
-        $n = 0
-        foreach ($it in $items) {
-            $c = [Math]::Floor($n / $rows)
-            $r = $n % $rows
-            if ($c -ge $needCols) { break }
-            $x = $ox + ($col + $c) * $cx
-            $y = $oy + $r * $cy
-            [DeskZones]::SetPos($it.index, $x, $y) | Out-Null
-            [void]$placedSet.Add($it.index)
-            $n++
-            $placed++
-        }
-        $zoneInfo += [pscustomobject]@{ key = $key; placed = $n }
-        $col += $needCols + 1   # one empty column between zones
+    $capacity = $rows * $cols
+    if ($total -gt $capacity) {
+        return @{ ok = $false; error = 'too-many'; total = $total; capacity = $capacity }
     }
 
-    # Place any icon that was not classified into the last spare column.
-    if ($placedSet.Count -lt $snapshot.total) {
-        $left = @()
-        for ($i = 0; $i -lt $snapshot.total; $i++) {
-            if (-not $placedSet.Contains($i)) { $left += $i }
-        }
-        if ($left.Count -gt 0 -and $col -lt $cols) {
+    # Prefer one clear column between zones; fall back to compact flow when space is tight.
+    $needCols = 0
+    foreach ($g in $groups) { $needCols += [int][Math]::Ceiling($g.items.Count / $rows) }
+    $gap = if (($needCols + ($groups.Count - 1)) -le $cols) { 1 } else { 0 }
+    $separated = (($needCols + ($groups.Count - 1) * $gap) -le $cols)
+
+    $targets = @()
+    $usedCols = 0
+    if ($separated) {
+        $usedCols = $needCols + ($groups.Count - 1) * $gap
+        $startCol = [Math]::Max(0, [int][Math]::Floor(($cols - $usedCols) / 2))
+        $col = $startCol
+        foreach ($g in $groups) {
             $n = 0
-            foreach ($idx in $left) {
+            foreach ($it in $g.items) {
                 $c = [int][Math]::Floor($n / $rows)
                 $r = $n % $rows
-                if ($col + $c -ge $cols) { break }
-                [DeskZones]::SetPos($idx, $ox + ($col + $c) * $cx, $oy + $r * $cy) | Out-Null
+                $targets += [pscustomobject]@{ index = $it.index; key = $g.key; x = $ox + ($col + $c) * $cx; y = $oy + $r * $cy }
                 $n++
-                $placed++
             }
-            $zoneInfo += [pscustomobject]@{ key = 'leftover'; placed = $n }
+            $gcols = [int][Math]::Ceiling($g.items.Count / $rows)
+            $col += $gcols + $gap
         }
+    } else {
+        $col = 0; $row = 0
+        foreach ($g in $groups) {
+            foreach ($it in $g.items) {
+                $targets += [pscustomobject]@{ index = $it.index; key = $g.key; x = $ox + $col * $cx; y = $oy + $row * $cy }
+                $row++
+                if ($row -ge $rows) { $row = 0; $col++ }
+            }
+        }
+        $usedCols = $col + $(if ($row -gt 0) { 1 } else { 0 })
     }
 
-    return @{ ok = $true; placed = $placed; rows = $rows; zones = $zoneInfo }
+    $placed = 0
+    foreach ($t in $targets) {
+        if ([DeskZones]::SetPos($t.index, $t.x, $t.y)) { $placed++ }
+    }
+    [DeskZones]::RefreshDesktop()
+
+    $zoneInfo = @()
+    foreach ($g in $groups) {
+        $zoneInfo += [pscustomobject]@{ key = $g.key; placed = @($targets | Where-Object { $_.key -eq $g.key }).Count }
+    }
+    return @{ ok = $true; placed = $placed; rows = $rows; cols = $cols; usedCols = $usedCols; compact = (-not $separated); zones = $zoneInfo }
 }
 
 function Get-StatusText([int]$code) {
@@ -535,7 +558,7 @@ function Handle-Request($stream) {
         elseif ($path -eq '/api/desktop/snap') {
             $r = [DeskZones]::SnapToGrid()
             if ($r -lt 0) { Send-Response $stream 200 '{"ok":false,"error":"desktop-not-found"}' }
-            else { Send-Response $stream 200 '{"ok":true}' }
+            else { [DeskZones]::RefreshDesktop(); Send-Response $stream 200 '{"ok":true}' }
         }
         elseif ($path -eq '/api/settings' -and $method -eq 'GET') {
             $en = Get-PinEnabledSetting

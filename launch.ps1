@@ -20,6 +20,14 @@ $page = Join-Path $here 'index.html'
 $dataDir = Join-Path $env:LOCALAPPDATA 'DeskTodo'
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 
+# Keep a stable copy of the app icon next to the local profile so the desktop shortcut icon never goes missing.
+try {
+    $srcIcon = Join-Path $here 'RemindMe.ico'
+    if (Test-Path -LiteralPath $srcIcon) {
+        Copy-Item -LiteralPath $srcIcon -Destination (Join-Path $dataDir 'RemindMe.ico') -Force
+    }
+} catch { }
+
 Add-Type -AssemblyName System.Windows.Forms
 
 if (-not (Test-Path $page)) {
